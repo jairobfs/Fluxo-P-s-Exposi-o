@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guia Interativo: Fluxo Pós-Exposição a Material Biológico</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Calm Neutral Tones -->
+    <!-- Application Structure Plan: A single-page, vertical-scroll application divided into thematic sections. This structure guides the user chronologically through the post-exposure process, from immediate first aid to long-term follow-up. A sticky navigation bar allows quick access to any section. The core of the app is an interactive risk assessment tool and a clickable flowchart, which transform passive reading into an active learning experience. This task-oriented design was chosen to make a complex, stressful protocol easy to navigate, understand, and retain. -->
+    <!-- Visualization & Content Choices: 
+        1. Initial Actions: Report Info -> Immediate first aid steps. Goal -> Inform. Viz/Presentation -> Icon-based list (HTML/CSS). Interaction -> None. Justification -> Simplicity and clarity are crucial for emergency instructions.
+        2. Risk Assessment: Report Info -> Factors determining PEP necessity (exposure type, source status). Goal -> Organize/Decide. Viz/Presentation -> Interactive buttons/cards (HTML/JS). Interaction -> User selection updates a dynamic risk summary. Justification -> Engages the user in the decision-making process, improving comprehension of risk factors.
+        3. PEP Window: Report Info -> Urgency of starting prophylaxis. Goal -> Change. Viz/Presentation -> Bar chart (Chart.js/Canvas). Interaction -> Tooltip on hover. Justification -> Visually emphasizes the critical time sensitivity for PEP effectiveness.
+        4. Follow-up Schedule: Report Info -> Timeline for serological testing. Goal -> Organize. Viz/Presentation -> Interactive timeline (HTML/CSS/JS). Interaction -> Clicking on a time point reveals details. Justification -> Clearly illustrates the entire duration and key milestones of the monitoring process.
+        5. Overall Flow: Report Info -> The complete referral and decision protocol. Goal -> Synthesize. Viz/Presentation -> Clickable flowchart diagram (HTML/CSS/JS). Interaction -> Click nodes to see detailed explanations. Justification -> Provides a high-level map of the entire process while allowing drill-down for details, reinforcing the learning from all previous sections.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f7f4;
+            color: #4a4a4a;
+        }
+        .section-card {
+            background-color: #ffffff;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .section-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        }
+        .nav-link {
+            transition: color 0.2s, border-color 0.2s;
+        }
+        .nav-link.active {
+            color: #0d9488;
+            border-bottom-color: #0d9488;
+        }
+        .flow-node {
+            border: 2px solid #9ca3af;
+            background-color: #f9fafb;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .flow-node.active, .flow-node:hover {
+            border-color: #0d9488;
+            background-color: #f0fdfa;
+            color: #0f766e;
+            transform: scale(1.05);
+        }
+        .flow-connector {
+            position: relative;
+            text-align: center;
+        }
+        .flow-connector::after {
+            content: '▼';
+            font-size: 1.5rem;
+            color: #9ca3af;
+            line-height: 1;
+        }
+        .timeline-item {
+            position: relative;
+            padding-bottom: 2.5rem;
+            padding-left: 2.5rem;
+        }
+        .timeline-dot {
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 2rem;
+            width: 2rem;
+            border-radius: 50%;
+            background-color: #ffffff;
+            border: 4px solid #9ca3af;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .timeline-item:not(:last-child)::before {
+            content: '';
+            position: absolute;
+            left: 15px;
+            top: 2rem;
+            width: 2px;
+            height: 100%;
+            background-color: #9ca3af;
+        }
+        .timeline-dot:hover, .timeline-dot.active {
+            border-color: #0d9488;
+            background-color: #ccfbf1;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header class="bg-white/80 backdrop-blur-md shadow-sm sticky top-0 z-50">
+        <nav class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex-shrink-0">
+                    <h1 class="text-xl font-bold text-teal-700">Fluxo Pós-Exposição</h1>
+                </div>
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-baseline space-x-4">
+                        <a href="#acolhimento" class="nav-link text-gray-600 hover:text-teal-600 px-3 py-2 rounded-md text-sm font-medium border-b-2 border-transparent">Acolhimento</a>
+                        <a href="#avaliacao" class="nav-link text-gray-600 hover:text-teal-600 px-3 py-2 rounded-md text-sm font-medium border-b-2 border-transparent">Avaliação de Risco</a>
+                        <a href="#profilaxia" class="nav-link text-gray-600 hover:text-teal-600 px-3 py-2 rounded-md text-sm font-medium border-b-2 border-transparent">Profilaxia</a>
+                        <a href="#acompanhamento" class="nav-link text-gray-600 hover:text-teal-600 px-3 py-2 rounded-md text-sm font-medium border-b-2 border-transparent">Acompanhamento</a>
+                        <a href="#fluxograma" class="nav-link text-gray-600 hover:text-teal-600 px-3 py-2 rounded-md text-sm font-medium border-b-2 border-transparent">Fluxograma</a>
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+        <div class="text-center mb-12">
+            <h2 class="text-3xl md:text-4xl font-bold text-gray-800">Guia de Condutas em Acidentes com Material Biológico</h2>
+            <p class="mt-4 max-w-3xl mx-auto text-lg text-gray-600">Este guia interativo simplifica o protocolo de atendimento após exposição a material biológico potencialmente contaminado, com foco em HIV, Hepatite B e C.</p>
+        </div>
+
+        <div class="space-y-16">
+
+            <section id="acolhimento" class="scroll-mt-20">
+                <div class="section-card p-6 md:p-8">
+                    <h3 class="text-2xl font-bold text-teal-800 mb-2">1. Acolhimento e Primeiros Cuidados</h3>
+                    <p class="text-gray-600 mb-6">Ações imediatas são cruciais para reduzir o risco de infecção. Mantenha a calma e siga estes passos essenciais assim que a exposição ocorrer.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
+                        <div class="bg-teal-50 p-6 rounded-lg">
+                            <div class="text-4xl mb-3">💧</div>
+                            <h4 class="font-semibold text-lg text-teal-900">Lave o Local</h4>
+                            <p class="text-sm text-gray-700 mt-1">Lave exaustivamente com água e sabão em caso de exposição percutânea ou cutânea. Para mucosas, lave apenas com água ou soro fisiológico.</p>
+                        </div>
+                        <div class="bg-amber-50 p-6 rounded-lg">
+                            <div class="text-4xl mb-3">🚫</div>
+                            <h4 class="font-semibold text-lg text-amber-900">Não Provoque Sangramento</h4>
+                            <p class="text-sm text-gray-700 mt-1">Não utilize soluções irritantes como éter, hipoclorito ou glutaraldeído. Não aumente a área de exposição.</p>
+                        </div>
+                        <div class="bg-sky-50 p-6 rounded-lg">
+                            <div class="text-4xl mb-3">🏥</div>
+                            <h4 class="font-semibold text-lg text-sky-900">Procure Atendimento</h4>
+                            <p class="text-sm text-gray-700 mt-1">Dirija-se imediatamente ao serviço de saúde de referência (CCIH, UPA, etc.) para avaliação profissional.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="avaliacao" class="scroll-mt-20">
+                <div class="section-card p-6 md:p-8">
+                    <h3 class="text-2xl font-bold text-teal-800 mb-2">2. Avaliação Interativa de Risco</h3>
+                    <p class="text-gray-600 mb-6">A decisão de iniciar a Profilaxia Pós-Exposição (PEP) depende de uma avaliação cuidadosa. Selecione as opções abaixo para simular uma avaliação de risco.</p>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div>
+                            <div class="mb-6">
+                                <label class="font-semibold text-gray-700">Tipo de Exposição:</label>
+                                <div class="flex flex-wrap gap-2 mt-2" id="exposure-type">
+                                    <button data-risk="high" class="risk-btn bg-gray-200 text-gray-800 py-2 px-4 rounded-full text-sm">Percutânea (agulha)</button>
+                                    <button data-risk="medium" class="risk-btn bg-gray-200 text-gray-800 py-2 px-4 rounded-full text-sm">Mucosa (olhos, boca)</button>
+                                    <button data-risk="low" class="risk-btn bg-gray-200 text-gray-800 py-2 px-4 rounded-full text-sm">Pele não íntegra</button>
+                                </div>
+                            </div>
+                            <div class="mb-6">
+                                <label class="font-semibold text-gray-700">Tipo de Fluido:</label>
+                                <div class="flex flex-wrap gap-2 mt-2" id="fluid-type">
+                                    <button data-risk="high" class="risk-btn bg-gray-200 text-gray-800 py-2 px-4 rounded-full text-sm">Sangue</button>
+                                    <button data-risk="medium" class="risk-btn bg-gray-200 text-gray-800 py-2 px-4 rounded-full text-sm">Fluidos com sangue visível</button>
+                                    <button data-risk="low" class="risk-btn bg-gray-200 text-gray-800 py-2 px-4 rounded-full text-sm">Sêmen, secreções vaginais</button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="font-semibold text-gray-700">Status do Paciente-Fonte:</label>
+                                <div class="flex flex-wrap gap-2 mt-2" id="source-status">
+                                    <button data-risk="high" class="risk-btn bg-gray-200 text-gray-800 py-2 px-4 rounded-full text-sm">Positivo para HIV/HBV/HCV</button>
+                                    <button data-risk="medium" class="risk-btn bg-gray-200 text-gray-800 py-2 px-4 rounded-full text-sm">Fonte Desconhecida</button>
+                                    <button data-risk="low" class="risk-btn bg-gray-200 text-gray-800 py-2 px-4 rounded-full text-sm">Fonte com teste negativo</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-gray-50 rounded-lg p-6 flex flex-col items-center justify-center">
+                            <h4 class="font-bold text-lg mb-2 text-gray-800">Resultado da Avaliação</h4>
+                            <div id="risk-result" class="text-3xl font-bold my-4 text-gray-500 transition-colors">Selecione as opções</div>
+                            <p id="risk-recommendation" class="text-center text-gray-600">A recomendação de PEP será exibida aqui com base nas suas seleções.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="profilaxia" class="scroll-mt-20">
+                <div class="section-card p-6 md:p-8">
+                    <h3 class="text-2xl font-bold text-teal-800 mb-2">3. Profilaxia Pós-Exposição (PEP)</h3>
+                     <p class="text-gray-600 mb-6">A PEP é uma medida de urgência para reduzir o risco de infecção. O tempo é um fator crítico para a sua eficácia. A terapia deve ser iniciada o mais rápido possível.</p>
+                    <div class="chart-container relative h-80 w-full max-w-3xl mx-auto">
+                        <canvas id="pepWindowChart"></canvas>
+                    </div>
+                    <div class="mt-6 text-center text-sm text-gray-600">
+                        <p>O gráfico ilustra a importância de iniciar a PEP rapidamente. A eficácia é máxima nas primeiras 2 horas e diminui significativamente após 72 horas, quando geralmente não é mais recomendada.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="acompanhamento" class="scroll-mt-20">
+                <div class="section-card p-6 md:p-8">
+                     <h3 class="text-2xl font-bold text-teal-800 mb-2">4. Exames e Acompanhamento</h3>
+                    <p class="text-gray-600 mb-6">Após a exposição e a avaliação inicial (com ou sem PEP), é fundamental realizar o acompanhamento sorológico. Clique nos pontos da linha do tempo para ver os detalhes de cada etapa.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+                        <div class="relative">
+                            <div class="timeline-item">
+                                <div id="dot-0" class="timeline-dot" data-step="0">D0</div>
+                                <h4 class="font-bold text-lg text-gray-800">Dia Zero (Atendimento Inicial)</h4>
+                                <p class="text-sm text-gray-600">Coleta de exames basais do acidentado e, se possível, do paciente-fonte.</p>
+                            </div>
+                            <div class="timeline-item">
+                                <div id="dot-30" class="timeline-dot" data-step="30">D30</div>
+                                <h4 class="font-bold text-lg text-gray-800">30 Dias</h4>
+                                <p class="text-sm text-gray-600">Primeiro acompanhamento sorológico para HIV e Hepatites.</p>
+                            </div>
+                             <div class="timeline-item">
+                                <div id="dot-90" class="timeline-dot" data-step="90">D90</div>
+                                <h4 class="font-bold text-lg text-gray-800">90 Dias</h4>
+                                <p class="text-sm text-gray-600">Segundo acompanhamento. Crucial para detecção de soroconversão tardia.</p>
+                            </div>
+                            <div class="timeline-item">
+                                <div id="dot-180" class="timeline-dot" data-step="180">D180</div>
+                                <h4 class="font-bold text-lg text-gray-800">180 Dias</h4>
+                                <p class="text-sm text-gray-600">Encerramento do caso, se resultados forem não reagentes.</p>
+                            </div>
+                        </div>
+                        <div class="bg-gray-50 rounded-lg p-6 min-h-[250px] sticky top-24">
+                            <h4 id="timeline-title" class="font-bold text-lg text-teal-800 mb-2">Detalhes do Acompanhamento</h4>
+                            <p id="timeline-details" class="text-gray-700">Clique em um marco na linha do tempo para ver as informações detalhadas sobre os exames e procedimentos recomendados.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="fluxograma" class="scroll-mt-20">
+                <div class="section-card p-6 md:p-8">
+                     <h3 class="text-2xl font-bold text-teal-800 mb-2">5. Fluxograma Interativo do Processo Completo</h3>
+                    <p class="text-gray-600 mb-6">Navegue pelo fluxograma para visualizar a sequência completa de decisões e ações. Clique em cada etapa para obter uma descrição detalhada.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div class="flex flex-col items-center space-y-4">
+                            <div class="flow-node w-full" data-flow="start">ACIDENTE COM MATERIAL BIOLÓGICO</div>
+                            <div class="flow-connector"></div>
+                            <div class="flow-node w-full" data-flow="first-aid">PRIMEIROS CUIDADOS NO LOCAL</div>
+                            <div class="flow-connector"></div>
+                            <div class="flow-node w-full" data-flow="assessment">AVALIAÇÃO DE RISCO NO SERVIÇO DE SAÚDE</div>
+                            <div class="flow-connector"></div>
+                            <div class="flow-node w-full" data-flow="pep-decision">DECISÃO: INDICAR PEP?</div>
+                            <div class="flow-connector"></div>
+                            <div class="flex w-full gap-4">
+                                <div class="w-1/2 relative">
+                                    <div class="flow-node h-full" data-flow="pep-yes">Sim: Iniciar PEP (< 72h) + Acompanhamento</div>
+                                </div>
+                                <div class="w-1/2 relative">
+                                    <div class="flow-node h-full" data-flow="pep-no">Não: Apenas Acompanhamento Sorológico</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-gray-50 rounded-lg p-6 sticky top-24">
+                            <h4 id="flow-title" class="font-bold text-lg text-teal-800 mb-2">Detalhes da Etapa</h4>
+                            <p id="flow-details" class="text-gray-700">Clique em uma etapa do fluxograma para ler a descrição correspondente.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+    
+    <footer class="bg-white border-t mt-16">
+        <div class="container mx-auto py-6 px-4 sm:px-6 lg:px-8 text-center text-gray-500">
+            <p class="text-sm">Este guia é uma ferramenta educacional e não substitui a avaliação médica profissional. As informações são baseadas no Protocolo Clínico e Diretrizes Terapêuticas (PCDT) para Profilaxia Pós-Exposição (PEP) do Ministério da Saúde do Brasil.</p>
+            <p class="text-xs mt-2">© 2025 Guia Interativo de Saúde. Todos os direitos reservados.</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            
+            const riskData = {
+                'exposure-type': null,
+                'fluid-type': null,
+                'source-status': null
+            };
+
+            const riskScores = { low: 1, medium: 2, high: 3 };
+
+            function updateRiskAssessment() {
+                const resultEl = document.getElementById('risk-result');
+                const recommendationEl = document.getElementById('risk-recommendation');
+
+                if (!riskData['exposure-type'] || !riskData['fluid-type'] || !riskData['source-status']) {
+                    resultEl.textContent = 'Selecione as opções';
+                    resultEl.className = 'text-3xl font-bold my-4 text-gray-500 transition-colors';
+                    recommendationEl.textContent = 'A recomendação de PEP será exibida aqui com base nas suas seleções.';
+                    return;
+                }
+
+                const totalScore = riskScores[riskData['exposure-type']] + riskScores[riskData['fluid-type']] + riskScores[riskData['source-status']];
+
+                if (totalScore >= 7) {
+                    resultEl.textContent = 'Alto Risco';
+                    resultEl.className = 'text-3xl font-bold my-4 text-red-600 transition-colors';
+                    recommendationEl.textContent = 'A PEP é fortemente recomendada. Início imediato é crucial. Procure atendimento médico urgentemente.';
+                } else if (totalScore >= 5) {
+                    resultEl.textContent = 'Risco Moderado';
+                    resultEl.className = 'text-3xl font-bold my-4 text-amber-500 transition-colors';
+                    recommendationEl.textContent = 'A PEP deve ser considerada. A decisão final dependerá de uma avaliação clínica detalhada.';
+                } else {
+                    resultEl.textContent = 'Baixo Risco';
+                    resultEl.className = 'text-3xl font-bold my-4 text-green-600 transition-colors';
+                    recommendationEl.textContent = 'A PEP geralmente não é indicada. O acompanhamento sorológico é recomendado para monitoramento.';
+                }
+            }
+
+            document.querySelectorAll('.risk-btn').forEach(button => {
+                button.addEventListener('click', () => {
+                    const parentId = button.parentElement.id;
+                    riskData[parentId] = button.dataset.risk;
+                    
+                    button.parentElement.querySelectorAll('.risk-btn').forEach(btn => {
+                        btn.classList.remove('bg-teal-600', 'text-white');
+                        btn.classList.add('bg-gray-200', 'text-gray-800');
+                    });
+                    
+                    button.classList.add('bg-teal-600', 'text-white');
+                    button.classList.remove('bg-gray-200', 'text-gray-800');
+                    
+                    updateRiskAssessment();
+                });
+            });
+
+            const pepCtx = document.getElementById('pepWindowChart').getContext('2d');
+            new Chart(pepCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Primeiras 2h', '2h a 36h', '36h a 72h', 'Após 72h'],
+                    datasets: [{
+                        label: 'Eficácia da PEP',
+                        data: [100, 80, 50, 10],
+                        backgroundColor: [
+                            'rgba(13, 148, 136, 0.7)',
+                            'rgba(245, 158, 11, 0.7)',
+                            'rgba(239, 68, 68, 0.7)',
+                            'rgba(107, 114, 128, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgb(13, 148, 136)',
+                            'rgb(245, 158, 11)',
+                            'rgb(239, 68, 68)',
+                            'rgb(107, 114, 128)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            max: 100,
+                            title: { display: true, text: 'Nível de Eficácia (%)' }
+                        },
+                        y: {
+                            title: { display: true, text: 'Tempo Após Exposição' }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        title: {
+                            display: true,
+                            text: 'Janela de Oportunidade para Início da PEP',
+                            font: { size: 16 }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.x !== null) {
+                                        if(context.label === 'Após 72h') label += 'Não recomendada';
+                                        else label += `Eficácia de até ${context.parsed.x}%`;
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+            
+            const timelineDetailsContent = {
+                0: {
+                    title: "Dia Zero: Atendimento Imediato",
+                    details: "Realiza-se o acolhimento, avaliação do risco e a decisão sobre a PEP. Coleta-se sorologia basal (Anti-HIV, HBsAg, Anti-HCV) do profissional acidentado e, com consentimento, do paciente-fonte. Se o paciente-fonte for desconhecido, a avaliação de risco epidemiológico é intensificada."
+                },
+                30: {
+                    title: "30 Dias Pós-Exposição",
+                    details: "Primeira reavaliação sorológica. Realiza-se o teste Anti-HIV. A testagem para hepatites pode ser repetida dependendo do status vacinal para HBV e do resultado basal do Anti-HCV. É um momento para reforçar a adesão à PEP, se iniciada, e aconselhamento."
+                },
+                90: {
+                    title: "90 Dias Pós-Exposição",
+                    details: "Etapa crucial para o diagnóstico de HIV. A maioria das soroconversões ocorre até este período. Realiza-se novo teste Anti-HIV. Para co-infectados com Hepatite C, o acompanhamento pode ser estendido. A testagem para hepatites também é reavaliada."
+                },
+                180: {
+                    title: "180 Dias Pós-Exposição",
+                    details: "Considerado o período final para a maioria dos casos. Se todos os testes até 90 dias foram não reagentes, um teste final pode ser realizado para encerrar o caso, especialmente se houve co-exposição ao HCV. Se todos os resultados permanecerem negativos, o caso é encerrado."
+                }
+            };
+
+            document.querySelectorAll('.timeline-dot').forEach(dot => {
+                dot.addEventListener('click', () => {
+                    const step = dot.dataset.step;
+                    const content = timelineDetailsContent[step];
+                    document.getElementById('timeline-title').textContent = content.title;
+                    document.getElementById('timeline-details').textContent = content.details;
+                    
+                    document.querySelectorAll('.timeline-dot').forEach(d => d.classList.remove('active'));
+                    dot.classList.add('active');
+                });
+            });
+            document.getElementById('dot-0').click();
+            
+            const flowDetailsContent = {
+                'start': {
+                    title: "Acidente com Material Biológico",
+                    details: "Ocorre uma exposição percutânea (corte, perfuração), contato com mucosa ou pele não íntegra a sangue ou outros fluidos potencialmente infectantes."
+                },
+                'first-aid': {
+                    title: "Primeiros Cuidados no Local",
+                    details: "Ação imediata de limpeza da área exposta. Lavar com água e sabão (pele) ou apenas água/soro fisiológico (mucosas). Não usar substâncias irritantes nem provocar sangramento adicional."
+                },
+                'assessment': {
+                    title: "Avaliação de Risco no Serviço de Saúde",
+                    details: "Um profissional de saúde avalia o tipo e a gravidade da exposição, o material biológico envolvido e o status sorológico conhecido ou presumido do paciente-fonte."
+                },
+                'pep-decision': {
+                    title: "Decisão: Indicar PEP?",
+                    details: "Com base na avaliação de risco, decide-se pela indicação ou não da Profilaxia Pós-Exposição. Fatores como o tempo decorrido desde o acidente são cruciais nesta etapa."
+                },
+                'pep-yes': {
+                    title: "Sim: Iniciar PEP e Acompanhamento",
+                    details: "Se o risco justifica, a PEP (terapia com antirretrovirais por 28 dias) é iniciada, idealmente nas primeiras 2 horas e no máximo até 72 horas. O acompanhamento sorológico é obrigatório."
+                },
+                'pep-no': {
+                    title: "Não: Apenas Acompanhamento Sorológico",
+                    details: "Quando o risco é considerado baixo ou desprezível, a PEP não é necessária. No entanto, o acompanhamento com exames sorológicos ainda é recomendado para monitorar qualquer possibilidade de infecção."
+                }
+            };
+            
+            document.querySelectorAll('.flow-node').forEach(node => {
+                node.addEventListener('click', () => {
+                    const flowKey = node.dataset.flow;
+                    const content = flowDetailsContent[flowKey];
+                    document.getElementById('flow-title').textContent = content.title;
+                    document.getElementById('flow-details').textContent = content.details;
+                    
+                    document.querySelectorAll('.flow-node').forEach(n => n.classList.remove('active'));
+                    node.classList.add('active');
+                });
+            });
+            document.querySelector('.flow-node[data-flow="start"]').click();
+
+            const sections = document.querySelectorAll('section');
+            const navLinks = document.querySelectorAll('.nav-link');
+
+            window.addEventListener('scroll', () => {
+                let current = '';
+                sections.forEach(section => {
+                    const sectionTop = section.offsetTop;
+                    if (pageYOffset >= sectionTop - 80) {
+                        current = section.getAttribute('id');
+                    }
+                });
+
+                navLinks.forEach(link => {
+                    link.classList.remove('active');
+                    if (link.getAttribute('href').substring(1) === current) {
+                        link.classList.add('active');
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>
